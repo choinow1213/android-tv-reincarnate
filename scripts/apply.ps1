@@ -1,12 +1,22 @@
-# Apply debloat list, optional AdGuard Private DNS, and build/install the Apple TV-style launcher.
-# Usage: powershell -ExecutionPolicy Bypass -File .\scripts\apply.ps1 -TvHost <tv-ip> [-CleanYourTvPath ..\cleanyourtv] [-EnablePrivateDns]
+# Generic helper: bootstrap Gathin23/cleanyourtv, apply a debloat list, optional Private DNS,
+# and build/install the Apple TV-style launcher for ANY Android TV / Google TV (SDK 26+).
+#
+# Usage:
+#   powershell -ExecutionPolicy Bypass -File .\scripts\apply.ps1 -TvHost <tv-ip> -DebloatList <path> [-LauncherConfig <config.xml>] [-HomeKeyService] [-InputKeyService] [-EnablePrivateDns]
 param(
     [Parameter(Mandatory = $true)][string]$TvHost,
+    [Parameter(Mandatory = $true)][string]$DebloatList,
+    [string]$LauncherConfig = '',
     [string]$CleanYourTvPath = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'cleanyourtv'),
+    [switch]$HomeKeyService,
+    [switch]$InputKeyService,
     [switch]$EnablePrivateDns
 )
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path -Parent $PSScriptRoot
+
+if (-not (Test-Path -LiteralPath $DebloatList)) {
+    throw "Debloat list not found: $DebloatList"
+}
 
 if (-not (Test-Path $CleanYourTvPath)) {
     Write-Host "Cloning Gathin23/cleanyourtv into $CleanYourTvPath..."
@@ -15,13 +25,13 @@ if (-not (Test-Path $CleanYourTvPath)) {
 
 $py = Join-Path $CleanYourTvPath 'tools\venv\Scripts\python.exe'
 if (-not (Test-Path $py)) {
-    Write-Host 'Creating tools\venv and installing requirements...'
+    Write-Host 'Creating tools\venv and installing Python requirements...'
     python -m venv (Join-Path $CleanYourTvPath 'tools\venv')
     & (Join-Path $CleanYourTvPath 'tools\venv\Scripts\pip.exe') install -r (Join-Path $CleanYourTvPath 'tools\requirements.txt')
 }
 
-Write-Host 'Applying debloat list...'
-& (Join-Path $CleanYourTvPath 'tools\disable.ps1') -TvHost $TvHost (Join-Path $repo 'debloat.txt')
+Write-Host "Applying debloat list: $DebloatList"
+& (Join-Path $CleanYourTvPath 'tools\disable.ps1') -TvHost $TvHost $DebloatList
 
 if ($EnablePrivateDns) {
     Write-Host 'Setting AdGuard Private DNS (dns.adguard-dns.com)...'
@@ -30,10 +40,19 @@ if ($EnablePrivateDns) {
     & $py -I (Join-Path $CleanYourTvPath 'tools\tv.py') 'settings put global private_dns_mode hostname'
 }
 
-Write-Host 'Copying customized launcher config.xml...'
-Copy-Item -Force (Join-Path $repo 'launcher-config\config.xml') (Join-Path $CleanYourTvPath 'launcher\app\src\main\res\values\config.xml')
+if ($LauncherConfig) {
+    if (-not (Test-Path -LiteralPath $LauncherConfig)) {
+        throw "Launcher config.xml not found: $LauncherConfig"
+    }
+    Write-Host "Copying $LauncherConfig -> cleanyourtv launcher config.xml..."
+    Copy-Item -Force -LiteralPath $LauncherConfig (Join-Path $CleanYourTvPath 'launcher\app\src\main\res\values\config.xml')
+}
 
-Write-Host 'Building and installing launcher with HomeKeyService...'
-& (Join-Path $CleanYourTvPath 'launcher\build-and-install.ps1') -TvHost $TvHost -HomeKeyService
+$installArgs = @('-TvHost', $TvHost)
+if ($HomeKeyService) { $installArgs += '-HomeKeyService' }
+if ($InputKeyService) { $installArgs += '-InputKeyService' }
 
-Write-Host 'Done! Remember to turn USB debugging OFF, revoke authorizations, and reboot the TV.'
+Write-Host 'Building and installing launcher...'
+& (Join-Path $CleanYourTvPath 'launcher\build-and-install.ps1') @installArgs
+
+Write-Host 'Done! Remember to turn USB/Wireless debugging OFF, revoke authorizations, reboot, and verify with tools\adb-closed.py.'

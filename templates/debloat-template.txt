@@ -1,0 +1,18 @@
+# Generic Android TV / Google TV Debloat Template
+# Do NOT run this file directly — inspect `pm list packages` on your TV first and populate only packages
+# confirmed on that exact model (or use the tested list under cleanyourtv/examples/<your-model>/).
+# Everything should use `pm disable-user --user 0`, NEVER `pm uninstall`.
+
+# 1. Manufacturer & Google telemetry / feedback / bug reporters
+# e.g. com.google.android.feedback, com.google.android.tv.bugreportsender, vendor analytics
+
+# 2. Vendor home replacements, sponsored content rows, recommendation feeds, ad screensavers
+# e.g. com.google.android.tvrecommendations, com.google.android.leanbacklauncher.recommendations
+
+# 3. Unused vendor background utilities (cleaners, manuals, legal text, partner auto-installers)
+
+# 4. Ask user before adding:
+#    - Voice assistant / speech packages
+#    - Chromecast / Miracast / AirPlay / vendor cast services
+#    - Firmware update service
+#    - Preloaded streaming apps (Netflix, YouTube, Prime Video, Disney+/Hotstar, etc.)
