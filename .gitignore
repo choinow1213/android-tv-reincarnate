@@ -1,0 +1,9 @@
+# Backups, screenshots, keys, and local build outputs
+backup/
+shots/
+*.apk
+*.log
+local.properties
+.gradle/
+tools/adbkey/
+.cleanyourtv/
